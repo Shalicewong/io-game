@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IO Overdrive: Sorting Challenge</title>
+    <style>
+        :root {
+            --input-color: #00d2ff;
+            --output-color: #00ff88;
+            --bg-dark: #020617;
+            --danger: #ef4444;
+            --gold: #f59e0b;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-dark);
+            color: white;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            touch-action: none;
+        }
+
+        /* Animated Grid Background */
+        #grid-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(0, 210, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 210, 255, 0.05) 1px, transparent 1px);
+            background-size: 40px 40px;
+            z-index: 0;
+        }
+
+        #game-header {
+            width: 100%;
+            padding: 15px 0;
+            display: flex;
+            justify-content: space-around;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            font-size: 1.1rem;
+            z-index: 10;
+        }
+
+        #game-area {
+            position: relative;
+            flex-grow: 1;
+            width: 100%;
+            max-width: 600px;
+            background: radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+            overflow: hidden;
+            z-index: 1;
+        }
+
+        .falling-device {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.95);
+            color: #0f172a;
+            padding: 12px;
+            border-radius: 16px;
+            font-weight: 800;
+            box-shadow: 0 0 20px rgba(0, 210, 255, 0.3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: grab;
+            transition: transform 0.1s;
+            user-select: none;
+            border: 2px solid transparent;
+            min-width: 80px;
+        }
+
+        .falling-device:active { cursor: grabbing; transform: scale(1.1); }
+        .falling-device span { font-size: 2.2rem; margin-bottom: 4px; }
+
+        .golden { 
+            background: var(--gold); 
+            color: white; 
+            border-color: #fff;
+            box-shadow: 0 0 25px var(--gold);
+            animation: pulse 1s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.05); }
+        }
+
+        .buckets {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            display: flex;
+            height: 140px;
+            gap: 10px;
+            padding: 0 10px 10px 10px;
+            box-sizing: border-box;
+        }
+
+        .bucket {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 1.4rem;
+            border-radius: 20px;
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            opacity: 0.8;
+            border: 3px solid rgba(255,255,255,0.1);
+        }
+
+        #input-bucket { background: linear-gradient(to top, #2563eb, var(--input-color)); }
+        #output-bucket { background: linear-gradient(to top, #059669, var(--output-color)); }
+
+        .bucket.active {
+            transform: scale(1.05) translateY(-10px);
+            opacity: 1;
+            border-color: white;
+            box-shadow: 0 0 30px currentColor;
+        }
+
+        /* UI Overlays */
+        #message-box {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(15, 23, 42, 0.95);
+            border: 2px solid var(--input-color);
+            color: white;
+            padding: 40px;
+            border-radius: 30px;
+            text-align: center;
+            z-index: 100;
+            width: 85%;
+            max-width: 400px;
+            backdrop-filter: blur(10px);
+        }
+
+        .combo-text {
+            position: absolute;
+            top: 100px;
+            right: 20px;
+            font-size: 2rem;
+            font-weight: 900;
+            color: var(--gold);
+            font-style: italic;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .particle {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        button {
+            background: linear-gradient(45deg, var(--input-color), var(--output-color));
+            color: white;
+            border: none;
+            padding: 18px 40px;
+            font-size: 1.2rem;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-top: 20px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            transition: transform 0.2s;
+        }
+
+        button:hover { transform: translateY(-3px); }
+
+        .stat-label { font-size: 0.8rem; text-transform: uppercase; display: block; opacity: 0.7; }
+        .stat-val { font-size: 1.5rem; color: #fff; font-variant-numeric: tabular-nums; }
+    </style>
+</head>
+<body>
+
+    <div id="grid-bg"></div>
+
+    <div id="game-header">
+        <div><span class="stat-label">Points</span><span id="score" class="stat-val">0</span></div>
+        <div><span class="stat-label">Combo</span><span id="combo" class="stat-val">x0</span></div>
+        <div><span class="stat-label">Lives</span><span id="lives" class="stat-val">3</span></div>
+    </div>
+
+    <div id="game-area">
+        <div id="combo-display" class="combo-text">COMBO X2</div>
+        
+        <div id="message-box">
+            <h1 id="msg-title">IO OVERDRIVE</h1>
+            <p id="msg-text">
+                Sort hardware at lightning speed!<br><br>
+                ⭐ <b>Drag</b> devices to buckets<br>
+                ⭐ <b>Combo</b> for extra points<br>
+                ⭐ <b>Golden</b> devices are 5x value!
+            </p>
+            <button id="start-btn" onclick="startGame()">INITIATE SYSTEM</button>
+        </div>
+
+        <div class="buckets">
+            <div id="input-bucket" class="bucket">INPUT</div>
+            <div id="output-bucket" class="bucket">OUTPUT</div>
+        </div>
+    </div>
+
+    <script>
+        const devices = [
+            { name: "Keyboard", type: "input", icon: "⌨️" },
+            { name: "Mouse", type: "input", icon: "🖱️" },
+            { name: "Monitor", type: "output", icon: "🖥️" },
+            { name: "Printer", type: "output", icon: "🖨️" },
+            { name: "Speaker", type: "output", icon: "🔊" },
+            { name: "Microphone", type: "input", icon: "🎙️" },
+            { name: "Webcam", type: "input", icon: "📷" },
+            { name: "Headphones", type: "output", icon: "🎧" },
+            { name: "Projector", type: "output", icon: "📽️" },
+            { name: "Scanner", type: "input", icon: "📠" },
+            { name: "Joypad", type: "input", icon: "🎮" },
+            { name: "VR Headset", type: "output", icon: "🥽" }
+        ];
+
+        let score = 0;
+        let lives = 3;
+        let combo = 0;
+        let gameActive = false;
+        let spawnInterval;
+        const gameArea = document.getElementById('game-area');
+
+        function startGame() {
+            score = 0;
+            lives = 3;
+            combo = 0;
+            gameActive = true;
+            updateUI();
+            document.getElementById('message-box').style.display = 'none';
+            
+            spawnDevice();
+            startSpawner();
+        }
+
+        function startSpawner() {
+            if(spawnInterval) clearInterval(spawnInterval);
+            let rate = 2000;
+            spawnInterval = setInterval(() => {
+                if(gameActive) {
+                    spawnDevice();
+                    // Gradually increase difficulty
+                    if (rate > 800) rate -= 10;
+                }
+            }, 2000);
+        }
+
+        function spawnDevice() {
+            const isGolden = Math.random() > 0.9;
+            const device = devices[Math.floor(Math.random() * devices.length)];
+            const el = document.createElement('div');
+            el.className = 'falling-device' + (isGolden ? ' golden' : '');
+            el.innerHTML = `<span>${device.icon}</span>${device.name}`;
+            
+            const x = Math.random() * (gameArea.clientWidth - 100);
+            el.style.left = x + 'px';
+            el.style.top = '-120px';
+            gameArea.appendChild(el);
+
+            let pos = -120;
+            let currentX = x;
+            const speed = 2 + (score / 200);
+            
+            const fall = setInterval(() => {
+                if(!gameActive) {
+                    clearInterval(fall);
+                    el.remove();
+                    return;
+                }
+
+                pos += speed;
+                el.style.top = pos + 'px';
+
+                // Success check
+                if (pos > gameArea.clientHeight - 180) {
+                    const centerX = currentX + 50;
+                    const isLeft = centerX < gameArea.clientWidth / 2;
+                    const userType = isLeft ? 'input' : 'output';
+
+                    if (userType === device.type) {
+                        handleSuccess(isLeft, isGolden, currentX, pos);
+                    } else {
+                        handleFailure();
+                    }
+
+                    clearInterval(fall);
+                    el.remove();
+                }
+            }, 16);
+
+            // Drag Logic
+            let drag = false;
+            const handleDrag = (e) => {
+                if (!drag) return;
+                const cx = e.touches ? e.touches[0].clientX : e.clientX;
+                const rect = gameArea.getBoundingClientRect();
+                currentX = Math.max(0, Math.min(cx - rect.left - 50, gameArea.clientWidth - 100));
+                el.style.left = currentX + 'px';
+            };
+
+            el.addEventListener('mousedown', () => drag = true);
+            el.addEventListener('touchstart', () => drag = true);
+            window.addEventListener('mousemove', handleDrag);
+            window.addEventListener('touchmove', handleDrag);
+            window.addEventListener('mouseup', () => drag = false);
+            window.addEventListener('touchend', () => drag = false);
+        }
+
+        function handleSuccess(isLeft, isGolden, x, y) {
+            combo++;
+            let points = (isGolden ? 50 : 10) * (combo > 5 ? 2 : 1);
+            score += points;
+            
+            updateUI();
+            triggerBucketEffect(isLeft ? 'input-bucket' : 'output-bucket');
+            createParticles(x + 50, gameArea.clientHeight - 100, isLeft ? '#00d2ff' : '#00ff88');
+            
+            if (combo > 5) {
+                const cb = document.getElementById('combo-display');
+                cb.innerText = `COMBO X${combo}`;
+                cb.style.opacity = 1;
+                setTimeout(() => cb.style.opacity = 0, 500);
+            }
+        }
+
+        function handleFailure() {
+            lives--;
+            combo = 0;
+            updateUI();
+            gameArea.style.backgroundColor = 'rgba(239, 68, 68, 0.2)';
+            setTimeout(() => gameArea.style.backgroundColor = 'transparent', 200);
+            if (lives <= 0) endGame();
+        }
+
+        function updateUI() {
+            document.getElementById('score').innerText = score;
+            document.getElementById('lives').innerText = lives;
+            document.getElementById('combo').innerText = 'x' + combo;
+        }
+
+        function createParticles(x, y, color) {
+            for (let i = 0; i < 12; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                p.style.backgroundColor = color;
+                p.style.left = x + 'px';
+                p.style.top = y + 'px';
+                gameArea.appendChild(p);
+
+                const angle = Math.random() * Math.PI * 2;
+                const velocity = 2 + Math.random() * 5;
+                let px = x;
+                let py = y;
+
+                const anim = setInterval(() => {
+                    px += Math.cos(angle) * velocity;
+                    py += Math.sin(angle) * velocity;
+                    p.style.left = px + 'px';
+                    p.style.top = py + 'px';
+                    p.style.opacity = (parseFloat(p.style.opacity) || 1) - 0.05;
+                    
+                    if (parseFloat(p.style.opacity) <= 0) {
+                        clearInterval(anim);
+                        p.remove();
+                    }
+                }, 16);
+            }
+        }
+
+        function triggerBucketEffect(id) {
+            const b = document.getElementById(id);
+            b.classList.add('active');
+            setTimeout(() => b.classList.remove('active'), 200);
+        }
+
+        function endGame() {
+            gameActive = false;
+            clearInterval(spawnInterval);
+            const msg = document.getElementById('message-box');
+            document.getElementById('msg-title').innerText = "SYSTEM CRASHED";
+            document.getElementById('msg-text').innerHTML = `Final Data Processed: <b>${score}</b><br>Max Combo: <b>${combo}</b>`;
+            document.getElementById('start-btn').innerText = "REBOOT SYSTEM";
+            msg.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
